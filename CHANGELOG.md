@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.1](https://github.com/romm-streaming/romm-broker/compare/v0.6.0...v0.6.1) (2026-08-25)
+
+
+### Documentation
+
+* add CONTRIBUTING.md and set the LICENSE copyright holder ([75bfcc7](https://github.com/romm-streaming/romm-broker/commit/75bfcc7be60082114d9e894ad899146eebf05e85))
+* add player/frontend guides and fix documentation audit gaps ([8661a20](https://github.com/romm-streaming/romm-broker/commit/8661a203b93aafeef2b4666a6d3dec2119d5366d))
+* add README quickstart, fix developer guide gaps ([e419e3b](https://github.com/romm-streaming/romm-broker/commit/e419e3b8322f08f40a770050d7e09b61ef3c37d6))
+
 ## [0.6.0](https://github.com/romm-streaming/romm-broker/compare/v0.5.0...v0.6.0) (2026-08-24)
 
 
