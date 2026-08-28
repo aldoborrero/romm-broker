@@ -163,6 +163,8 @@ class Flycast(Emulator):
             The resolved file path, or None if no suitable candidate was
             found.
         """
+        if path.suffix.lower() == ".m3u":
+            return self._resolve_playlist(path)
         if path.is_file():
             return path
         if not path.is_dir():
@@ -174,6 +176,43 @@ class Flycast(Emulator):
             except OSError:
                 return None
         return _pick_rom_file(candidates, path)
+
+    def _resolve_playlist(self, playlist: Path) -> Optional[Path]:
+        """Resolve a .m3u multi-disc playlist to the first disc it names.
+
+        Flycast has no playlist loader (its OpenDisc reads chd/gdi/cdi/cue,
+        never a playlist), so the first disc is booted directly. The entry is
+        resolved relative to the playlist's own directory and re-checked for
+        containment and a bootable extension exactly as a direct file would
+        be, by running it back through the same _pick_rom_file guard. A
+        playlist naming another playlist is refused rather than followed, so
+        it cannot loop back on itself.
+
+        Args:
+            playlist: The .m3u file whose first disc entry to resolve.
+
+        Returns:
+            The first disc's resolved path, or None if the playlist is
+            unreadable, empty, names another playlist, or its first entry
+            fails the containment or extension checks.
+        """
+        try:
+            text = playlist.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            log.warning("could not read playlist %s: %s", playlist, exc)
+            return None
+        entry = ""
+        for raw in text.splitlines():
+            line = raw.lstrip("\ufeff").strip().strip('"')
+            if line and not line.startswith("#"):
+                entry = line
+                break
+        if not entry or entry.lower().endswith(".m3u"):
+            return None
+        disc = Path(entry)
+        if not disc.is_absolute():
+            disc = playlist.parent / disc
+        return _pick_rom_file([disc], disc.parent)
 
     def _xdotool(self, *args: str) -> Optional[str]:
         """Run xdotool, returning its stdout, or None if it failed."""

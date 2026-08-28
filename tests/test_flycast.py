@@ -137,6 +137,73 @@ def test_resolve_searches_one_level_of_subfolders(rom_root: Path) -> None:
     assert flycast.Flycast().resolve_rom_file(folder) == rom
 
 
+def test_resolve_reads_the_first_disc_from_an_m3u_playlist(rom_root: Path) -> None:
+    """A .m3u playlist resolves to the first disc it lists.
+
+    In a loose-file multi-disc library each disc and the .m3u are separate
+    ROMs, and RomM sends the playlist path directly. Flycast has no playlist
+    loader (OpenDisc only reads chd/gdi/cdi/cue), so a .m3u handed to it is
+    rejected as an unknown disk format; resolve to the first disc instead.
+    """
+    folder = rom_root / "Shenmue"
+    folder.mkdir()
+    for n in (1, 2, 3):
+        (folder / f"Shenmue (Disc {n}).chd").write_bytes(b"")
+    playlist = folder / "Shenmue.m3u"
+    playlist.write_text("Shenmue (Disc 1).chd\nShenmue (Disc 2).chd\nShenmue (Disc 3).chd\n")
+
+    assert flycast.Flycast().resolve_rom_file(playlist) == folder / "Shenmue (Disc 1).chd"
+
+
+def test_resolve_playlist_skips_comments_blanks_and_a_bom(rom_root: Path) -> None:
+    """A UTF-8 BOM, blank lines, and #EXTM3U comments before the first disc are skipped."""
+    folder = rom_root / "D2"
+    folder.mkdir()
+    disc = folder / "D2 (Disc 1).chd"
+    disc.write_bytes(b"")
+    playlist = folder / "D2.m3u"
+    playlist.write_text("\ufeff#EXTM3U\r\n\r\nD2 (Disc 1).chd\r\n")
+
+    assert flycast.Flycast().resolve_rom_file(playlist) == disc
+
+
+def test_resolve_playlist_refuses_an_entry_that_escapes_the_rom_root(
+    rom_root: Path, tmp_path: Path
+) -> None:
+    """A playlist entry pointing outside ROM_ROOT is refused, as a direct disc image would be."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.chd").write_bytes(b"not a game")
+    folder = rom_root / "Evil"
+    folder.mkdir()
+    playlist = folder / "Evil.m3u"
+    playlist.write_text("../../outside/secret.chd\n")
+
+    assert flycast.Flycast().resolve_rom_file(playlist) is None
+
+
+def test_resolve_playlist_refuses_a_playlist_naming_another_playlist(rom_root: Path) -> None:
+    """A playlist whose first entry is itself a .m3u is refused, not followed, so it cannot loop."""
+    folder = rom_root / "Nested"
+    folder.mkdir()
+    (folder / "Game.chd").write_bytes(b"")
+    (folder / "inner.m3u").write_text("Game.chd\n")
+    outer = folder / "outer.m3u"
+    outer.write_text("inner.m3u\n")
+
+    assert flycast.Flycast().resolve_rom_file(outer) is None
+
+
+def test_resolve_playlist_returns_nothing_when_the_first_disc_is_missing(rom_root: Path) -> None:
+    """A playlist whose first entry names a missing file resolves to nothing."""
+    folder = rom_root / "Gone"
+    folder.mkdir()
+    playlist = folder / "Gone.m3u"
+    playlist.write_text("Gone (Disc 1).chd\n")
+
+    assert flycast.Flycast().resolve_rom_file(playlist) is None
+
+
 # ── launch ───────────────────────────────────────────────────────────────
 
 
